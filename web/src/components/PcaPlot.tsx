@@ -161,11 +161,6 @@ export function PcaPlot({
         {axisPicker(xAxis, setXAxis)}
         <span>Y</span>
         {axisPicker(yAxis, setYAxis)}
-        {fit === "global" && (
-          <button type="button" className={BUTTON} onClick={() => setZoomed(!zoomed)}>
-            {zoomed ? "Show full atlas" : "Zoom to cohort"}
-          </button>
-        )}
         <span>Colour by</span>
         <select
           className={`${SELECT} capitalize`}
