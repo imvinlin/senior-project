@@ -13,7 +13,7 @@ from cancerlike.server import FACET_COLUMNS, METADATA
 DATA_DIR = Path(
     os.environ.get("CANCERLIKE_DATA_DIR", str(Path(__file__).resolve().parents[2] / "data"))
 )
-EXPRESSION = DATA_DIR / "raw/Paipu_deduplicated_expression.tsv"
+EXPRESSION = DATA_DIR / "raw/paipu_combined_proc_expression.tsv"
 DERIVED = DATA_DIR / "derived"
 COMPONENTS = 5
 SOURCE_DOI = "10.5281/zenodo.19904328"

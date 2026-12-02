@@ -9,8 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 FILES = {
-    "Paipu_deduplicated_metadata.tsv": "1MTXCLt7fglAKMtZDhDmDySF7JDhCfLqN",
-    "Paipu_deduplicated_expression.tsv": "1wzyiUDGz2TI8UX2EGrc_KnHa2Kts_UxF",
+    "paipu_combined_proc_metadata.tsv": None,
+    "paipu_combined_proc_expression.tsv": None,
 }
 
 
@@ -19,13 +19,17 @@ def main() -> None:
     downloaded_expression = False
     for name, default_id in FILES.items():
         kind = "METADATA" if "metadata" in name else "EXPRESSION"
-        file_id = os.environ.get(f"DRIVE_{kind}_FILE_ID", default_id)
+        file_id = os.environ.get(f"DRIVE_{kind}_FILE_ID") or FILES[name]
+        if not file_id:
+            raise RuntimeError(
+                f"Set DRIVE_{kind}_FILE_ID to the Google Drive ID for {name}"
+            )
         destination = RAW_DIR / name
         if not destination.is_file() or destination.stat().st_size == 0:
             gdown.download(
                 f"https://drive.google.com/uc?id={file_id}", str(destination), quiet=False
             )
-            if name == "Paipu_deduplicated_expression.tsv":
+            if name == "paipu_combined_proc_expression.tsv":
                 downloaded_expression = True
         if not destination.is_file() or destination.stat().st_size == 0:
             raise RuntimeError(f"Google Drive download did not produce {destination}")
@@ -38,9 +42,9 @@ def main() -> None:
     from cancerlike.prep import run
 
     run()
-    # The runtime uses the prepared NumPy matrix, not the raw 622 MB TSV.
+    # The runtime uses prepared NumPy arrays, not the raw 9 GB TSV.
     if downloaded_expression:
-        (RAW_DIR / "Paipu_deduplicated_expression.tsv").unlink()
+        (RAW_DIR / "paipu_combined_proc_expression.tsv").unlink()
 
 
 if __name__ == "__main__":

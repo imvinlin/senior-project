@@ -6,8 +6,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-EXPRESSION_PATH = Path("data/raw/Paipu_deduplicated_expression.tsv")
-METADATA_PATH = Path("data/raw/Paipu_deduplicated_metadata.tsv")
+EXPRESSION_PATH = Path("data/raw/paipu_combined_proc_expression.tsv")
+METADATA_PATH = Path("data/raw/paipu_combined_proc_metadata.tsv")
 
 
 def group_values(values: str | Sequence[str]) -> list[str]:

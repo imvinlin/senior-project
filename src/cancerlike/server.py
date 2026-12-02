@@ -20,7 +20,7 @@ DATA_DIR = Path(
     os.environ.get("CANCERLIKE_DATA_DIR", str(
         Path(__file__).resolve().parents[2] / "data"))
 )
-METADATA = DATA_DIR / "raw/Paipu_deduplicated_metadata.tsv"
+METADATA = DATA_DIR / "raw/paipu_combined_proc_metadata.tsv"
 DERIVED = DATA_DIR / "derived"
 SAMPLES: pl.DataFrame
 POINTS: pl.DataFrame | None = None
