@@ -31,14 +31,14 @@ def main() -> None:
             raise RuntimeError(f"Google Drive download did not produce {destination}")
 
     os.environ["CANCERLIKE_DATA_DIR"] = str(DATA_DIR)
-    # Import only after setting the data directory because prep and server share it.
+    # import only after setting the data directory, since prep and server share it
     import sys
 
     sys.path.insert(0, str(ROOT / "src"))
     from cancerlike.prep import run
 
     run()
-    # The runtime uses the prepared NumPy matrix, not the raw 622 MB TSV.
+    # the runtime uses the prepared NumPy matrix, not the raw .tsv (which is huge)
     if downloaded_expression:
         (RAW_DIR / "Paipu_deduplicated_expression.tsv").unlink()
 

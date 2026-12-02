@@ -1,1 +1,1 @@
-"""Analysis workflows used by the CancerLike API and command-line tools."""
+"""Analysis workflows used by the CancerLike API and CLI tools."""
