@@ -21,6 +21,8 @@ export function CohortShell({ state, children }: { state: CohortState; children:
   const pathname = usePathname();
   const { cohort, error, filters, toggleFilter, removeFilter, clearFilters, assay, setAssay } = state;
   const query = filters.toString();
+  const rawFilters = new URLSearchParams(query);
+  rawFilters.set("assay", assay);
 
   if (error) return <main className="p-6 text-red-700">Could not load the cohort: {error}</main>;
   if (!cohort) return loading;
@@ -54,13 +56,30 @@ export function CohortShell({ state, children }: { state: CohortState; children:
         </div>
       </div>
       <div className="mt-4 flex gap-8">
-        <FilterSidebar
-          facets={cohort.facets}
-          filters={new URLSearchParams(query)}
-          toggleFilter={toggleFilter}
-          clearFilters={clearFilters}
-        />
+        <div className="w-72 shrink-0">
+          <a
+            href={`/api/raw-data?${rawFilters.toString()}`}
+            className="mb-3 inline-flex rounded border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-accent"
+          >
+            Download raw cohort data (.zip)
+          </a>
+          <FilterSidebar
+            facets={cohort.facets}
+            filters={new URLSearchParams(query)}
+            toggleFilter={toggleFilter}
+            clearFilters={clearFilters}
+          />
+        </div>
         <div className="min-w-0 flex-1">
+          {pathname === "/" && (
+            <p className="mb-4 text-sm text-zinc-600">
+              Welcome to CancerLike, a pan-mammalian cancer transcriptomics explorer. 
+              This tool is built on an atlas of RNA-seq tumor samples from different mammal species and cancer types. 
+              Filter the atlas by species, cancer, tissue, and other sample details to define a cohort of interest (the "active cohort").
+              Explore the active cohort via visualizations in the PCA or Gene Comparison tabs.
+              You can also compare two distinct groups of samples using the Differential Expression Analysis tab.
+            </p>
+          )}
           <p className="text-zinc-600">
             <span className="font-mono text-zinc-900">{formatCount(cohort.n)}</span>{" "}
             {cohort.n === 1 ? "sample" : "samples"} in the active cohort

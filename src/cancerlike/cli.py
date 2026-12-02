@@ -1,4 +1,5 @@
 import argparse
+from pathlib import Path
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -22,6 +23,7 @@ def main(argv: list[str] | None = None) -> int:
             host=args.host,
             port=args.port,
             reload=args.reload,
+            reload_dirs=[str(Path(__file__).resolve().parents[1])] if args.reload else None,
         )
         return 0
 
