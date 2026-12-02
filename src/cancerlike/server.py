@@ -1,6 +1,10 @@
+import csv
+import io
 import json
 import logging
 import os
+import tempfile
+import zipfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -10,9 +14,11 @@ import numpy as np
 import polars as pl
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse
 from fastapi.responses import JSONResponse
 from numpy.typing import NDArray
 from pydantic import BaseModel, ConfigDict
+from starlette.background import BackgroundTask
 
 from cancerlike.pca import pca as decompose
 
@@ -319,6 +325,86 @@ def differential_expression_sample_ids(
     )
 
 
+def raw_data_archive(
+    sample_ids: list[str],
+    expression_matrix: NDArray[np.float32],
+    expression_columns: dict[str, int],
+    groups: dict[str, str] | None = None,
+) -> FileResponse:
+    """Write expression and matching source metadata to a temporary ZIP."""
+    sample_ids = list(dict.fromkeys(sample_ids))
+    missing = [sample for sample in sample_ids if sample not in expression_columns]
+    if missing:
+        raise HTTPException(status_code=422, detail="Some selected samples lack expression data")
+    sample_rows = (
+        SAMPLES.filter(pl.col("run_accession").is_in(sample_ids))
+        .sort("run_accession")
+        .to_dicts()
+    )
+    row_by_id = {row["run_accession"]: row for row in sample_rows}
+    sample_ids = [sample for sample in sample_ids if sample in row_by_id]
+    if not sample_ids:
+        raise HTTPException(status_code=422, detail="No selected samples have metadata")
+
+    handle = tempfile.NamedTemporaryFile(prefix="cancerlike-raw-", suffix=".zip", delete=False)
+    archive_path = handle.name
+    handle.close()
+    try:
+        with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            with archive.open("expression_matrix.csv", "w") as raw:
+                stream = io.TextIOWrapper(raw, encoding="utf-8", newline="")
+                writer = csv.writer(stream)
+                writer.writerow(["Genes", *sample_ids])
+                indices = [expression_columns[sample] for sample in sample_ids]
+                for gene, values in zip(GENES, expression_matrix, strict=True):
+                    writer.writerow([gene, *(float(values[index]) for index in indices)])
+                stream.flush()
+                stream.detach()
+            with archive.open("metadata.csv", "w") as raw:
+                stream = io.TextIOWrapper(raw, encoding="utf-8", newline="")
+                writer = csv.writer(stream)
+                columns = SAMPLES.columns + (["analysis_group"] if groups is not None else [])
+                writer.writerow(columns)
+                for sample in sample_ids:
+                    row = row_by_id[sample]
+                    writer.writerow(
+                        [row.get(column, "") for column in SAMPLES.columns]
+                        + ([groups.get(sample, "")] if groups is not None else [])
+                    )
+                stream.flush()
+                stream.detach()
+    except Exception:
+        os.unlink(archive_path)
+        raise
+    return FileResponse(
+        archive_path,
+        media_type="application/zip",
+        filename="cancerlike-raw-data.zip",
+        background=BackgroundTask(os.unlink, archive_path),
+    )
+
+
+@app.get("/api/raw-data")
+def cohort_raw_data(filters: Annotated[CohortFilter, Query()]) -> FileResponse:
+    matrix, columns = assay_data(filters.assay)
+    if matrix is None:
+        raise HTTPException(status_code=503, detail="No prepared expression matrix")
+    sample_ids = differential_expression_sample_ids(filters)
+    return raw_data_archive(sample_ids, matrix, columns)
+
+
+@app.post("/api/differential-expression/raw-data")
+def differential_expression_raw_data(request: DifferentialExpressionRequest) -> FileResponse:
+    matrix, columns = assay_data(request.assay)
+    if matrix is None:
+        raise HTTPException(status_code=503, detail="No prepared expression matrix")
+    reference_ids = differential_expression_sample_ids(request.cohort1, request.assay)
+    comparison_ids = differential_expression_sample_ids(request.cohort2, request.assay)
+    groups = {sample: "Reference" for sample in reference_ids}
+    groups.update({sample: "Comparison" for sample in comparison_ids})
+    return raw_data_archive(reference_ids + comparison_ids, matrix, columns, groups)
+
+
 @app.post("/api/differential-expression/cohorts")
 def differential_expression_cohorts(
     request: DifferentialExpressionRequest,
@@ -400,20 +486,26 @@ def differential_expression(
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
-    # Refit the same unscaled, per-gene-centered PCA used by the PCA tab, on
-    # these selected samples only. The atlas coordinates are intentionally unused.
-    pca_matrix = expression_matrix[
-        :, [expression_columns[sample] for sample in sample_ids]
-    ].T.astype(np.float64)
-    pca_coords, _, pca_ratio = decompose(pca_matrix, 2)
-    pca_coords = np.nan_to_num(pca_coords, nan=0.0, posinf=0.0, neginf=0.0)
-    pca_ratio = np.nan_to_num(pca_ratio, nan=0.0, posinf=0.0, neginf=0.0)
-    sample_metadata = {
-        row["run_accession"]: row
-        for row in POINTS.filter(pl.col("run_accession").is_in(sample_ids))
-        .select("run_accession", "study", *FACET_COLUMNS.keys())
-        .to_dicts()
-    }
+    point_rows = POINTS.filter(pl.col("run_accession").is_in(sample_ids)).select(
+        "run_accession", "study", *FACET_COLUMNS.keys(), *PCS
+    ).to_dicts()
+    sample_metadata = {row["run_accession"]: row for row in point_rows}
+    if request.assay == "bulk":
+        # the prepared bulk PCA already contains these samples,
+        # reuse its coordinates to reduce compute time per analysis
+        pca_coords = np.asarray([
+            [sample_metadata[sample][pc] for pc in PCS[:2]]
+            for sample in sample_ids
+        ], dtype=np.float64)
+        pca_ratio = np.asarray(VARIANCE[:2], dtype=np.float64)
+    else:
+        # single-cell set is small -- use eigendecomposition
+        pca_matrix = expression_matrix[
+            :, [expression_columns[sample] for sample in sample_ids]
+        ].T.astype(np.float64)
+        pca_coords, _, pca_ratio = decompose(pca_matrix, 2)
+        pca_coords = np.nan_to_num(pca_coords, nan=0.0, posinf=0.0, neginf=0.0)
+        pca_ratio = np.nan_to_num(pca_ratio, nan=0.0, posinf=0.0, neginf=0.0)
     cohort_by_id = {sample: "Reference" for sample in ids1}
     cohort_by_id.update({sample: "Comparison" for sample in ids2})
     pca_points = [

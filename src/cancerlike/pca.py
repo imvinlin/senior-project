@@ -5,7 +5,7 @@ Arrays = tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]
 
 
 def pca(matrix: NDArray[np.float64], k: int) -> Arrays:
-    # used sample space gram matrix because 3,484 (sample) vs ~20k (feature)
+    # used sample space gram matrix because 3,484 (sample) vs. ~20k (feature)
     centered = matrix - matrix.mean(axis=0)
     values, vectors = np.linalg.eigh(centered @ centered.T)
     values = values.clip(min=0)

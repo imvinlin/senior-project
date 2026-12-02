@@ -5,6 +5,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { CohortBar } from "@/components/CohortBar";
 import { CohortShell, loading } from "@/components/CohortShell";
 import { FilterFacetGroup } from "@/components/FilterSidebar";
+import { downloadArchive } from "@/lib/download";
 import { useApi } from "@/lib/useApi";
 import { useCohort } from "@/lib/useCohort";
 
@@ -410,8 +411,6 @@ function GoEnrichment({ queries }: { queries: Result["go_queries"] }) {
   return (
     <section>
       <h3 className="font-medium text-zinc-800">Pathway enrichment with g:Profiler</h3>
-      <p className="mt-1 text-xs text-zinc-500">Open each significant-gene list in g:Profiler, which defaults to Homo sapiens. Gene symbols from other species may not map correctly under that setting.</p>
-      <p className="mt-2 text-sm"><a href="https://biit.cs.ut.ee/gprofiler/gost" target="_blank" rel="noopener noreferrer" className="text-accent underline-offset-2 hover:underline">Open g:Profiler</a></p>
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         {Object.entries(queries).map(([direction, genes]) => <div key={direction} className="min-w-0 rounded border border-zinc-200 p-3">
           <h4 className="text-sm font-medium text-zinc-800">{direction}</h4>
@@ -424,7 +423,8 @@ function GoEnrichment({ queries }: { queries: Result["go_queries"] }) {
           </> : <p className="mt-2 text-xs text-zinc-500">No significant genes in this direction.</p>}
         </div>)}
       </div>
-      <p className="mt-2 text-xs text-zinc-500">Paste a copied list into the g:Profiler query box. Explore the enriched terms and pathways on the g:Profiler site. You can download the list of enriched terms as a CSV from the "Detailed Results" tab.</p>
+      <p className="mt-3"><a href="https://biit.cs.ut.ee/gprofiler/gost" target="_blank" rel="noopener noreferrer" className="inline-flex rounded bg-accent px-3 py-2 text-sm font-medium text-white hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2">Open g:Profiler</a></p>
+      <p className="mt-2 text-xs text-zinc-500">Copy each significant-gene list and paste it into g:Profiler's query box. Explore the enriched terms and pathways on the g:Profiler site. You can download the list of enriched terms as a CSV from g:Profiler's "Detailed Results" tab.</p>
     </section>
   );
 }
@@ -441,6 +441,7 @@ function DifferentialExpression() {
   const [resultKey, setResultKey] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [rawDownloadError, setRawDownloadError] = useState<string | null>(null);
   const [referenceExpanded, setReferenceExpanded] = useState(true);
   const [comparisonExpanded, setComparisonExpanded] = useState(true);
   const [pcaColorBy, setPcaColorBy] = useState("cohort");
@@ -554,6 +555,15 @@ function DifferentialExpression() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  async function downloadRawGroups() {
+    setRawDownloadError(null);
+    try {
+      await downloadArchive("/api/differential-expression/raw-data", requestBody);
+    } catch (cause) {
+      setRawDownloadError(cause instanceof Error ? cause.message : "Could not download raw data.");
+    }
+  }
+
   const lowSamples = (activeCounts?.cohort1_n ?? 0) < 5 || (activeCounts?.cohort2_n ?? 0) < 5;
   return (
     <CohortShell state={state}>
@@ -572,11 +582,15 @@ function DifferentialExpression() {
           {lowSamples && <p className="text-amber-800">One or both cohorts have fewer than 5 samples. Results may be unreliable; at least 2 per cohort are required.</p>}
         </div>
         {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-        <button type="button" disabled={pending || !activeCounts || sameFilters || activeCounts.identical || activeCounts.overlap > 0 || activeCounts.cohort1_n < 2 || activeCounts.cohort2_n < 2} onClick={analyze} className="mt-4 rounded bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">{pending ? "Analyzing…" : "Analyze"}</button>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button type="button" disabled={pending || !activeCounts || sameFilters || activeCounts.identical || activeCounts.overlap > 0 || activeCounts.cohort1_n < 2 || activeCounts.cohort2_n < 2} onClick={analyze} className="rounded bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">{pending ? "Analyzing…" : "Analyze"}</button>
+          <button type="button" disabled={!activeCounts || activeCounts.cohort1_n === 0 || activeCounts.cohort2_n === 0 || activeCounts.identical || activeCounts.overlap > 0} onClick={() => void downloadRawGroups()} className="rounded border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 disabled:opacity-50">Download raw group data (.zip)</button>
+        </div>
+        {rawDownloadError && <p role="alert" className="mt-2 text-sm text-red-700">{rawDownloadError}</p>}
       </section>
       {activeResult && <div ref={resultsRef} className="mt-8 scroll-mt-4 space-y-8">
         <button type="button" onClick={downloadResults} className="rounded border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-accent">Download analysis results (.zip)</button>
-        <section><h3 className="font-medium text-zinc-800">PCA of selected samples</h3><ResultPca result={activeResult} colorBy={pcaColorBy} setColorBy={setPcaColorBy} /></section>
+        <section><h3 className="font-medium text-zinc-800">{state.assay === "bulk" ? "Selected samples in atlas PCA" : "PCA of selected single-cell samples"}</h3><ResultPca result={activeResult} colorBy={pcaColorBy} setColorBy={setPcaColorBy} /></section>
         <section><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-medium text-zinc-800">Significant-gene heatmap</h3><label className="flex items-center gap-2 text-xs text-zinc-600">Samples per group<select value={heatmapSampleLimit} onChange={(event) => setHeatmapSampleLimit(event.target.value === "all" ? "all" : Number(event.target.value))} className={CONTROL}><option value={30}>30</option><option value={50}>50</option><option value={100}>100</option><option value="all">Show all samples</option></select></label></div><p className="mt-1 text-xs text-zinc-500">Top significant genes, row z-scores for display. {heatmapSampleLimit === "all" ? "Showing all samples in both groups." : `Showing up to ${heatmapSampleLimit} samples per group.`} Blue indicates lower and red higher relative expression within each gene.</p><Heatmap result={activeResult} maxPerGroup={heatmapSampleLimit} /></section>
         <section><h3 className="font-medium text-zinc-800">Significant differentially expressed genes</h3><p className="mt-1 text-xs text-zinc-500">Welch’s t-test with Benjamini–Hochberg adjustment. Only genes with adjusted p-value ≤ 0.05 are included. Mean difference is Comparison minus Reference on the input expression scale.</p><GeneResults genes={activeResult.genes} /></section>
         <GoEnrichment queries={activeResult.go_queries} />
