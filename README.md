@@ -1,5 +1,5 @@
 # CancerLike: A Pan-Mammalian Transcriptomics Explorer
-CancerLike is a web app built on a public RNA-seq dataset of tumor samples from 16 mammal species. This dataset was generated using the [Paipu pipeline framework](https://doi.org/10.64898/2026.05.14.725161). CancerLike enables users to filter the data, visualize it in different ways, perform differential expression analysis on it, and download the raw data and results without writing a line of code.
+CancerLike is a web app built on a public RNA-seq dataset of tumor samples from 16 mammal species. This dataset was generated using the [Paipu pipeline framework](https://doi.org/10.64898/2026.05.14.725161). CancerLike enables users to filter the data, visualize it in different ways, perform differential expression analysis on it, and download the expression data and results without writing a line of code.
 
 ### Running from a Local Terminal
 Download the data from [Zenodo](https://zenodo.org/records/19904328). You only need the deduplicated expression and metadata files (i.e. `Paipu_deduplicated_expression.tsv` and `Paipu_deduplicated_metadata.tsv`). Once you've downloaded the expression and metadata files, move them both into a `data/raw` directory within the root directory.
