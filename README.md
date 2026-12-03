@@ -1,7 +1,7 @@
 # senior-project
 
 ### Running from a Local Terminal
-Download the data from [Zenodo](https://zenodo.org/records/19904328) and move it into a `data/raw` directory within the root directory. You only need the deduplicated expression and metadata files (i.e. `Paipu_deduplicated_expression.tsv` and `Paipu_deduplicated_metadata.tsv`).
+Download the data from [Zenodo](https://zenodo.org/records/19904328). You only need the deduplicated expression and metadata files (i.e. `Paipu_deduplicated_expression.tsv` and `Paipu_deduplicated_metadata.tsv`). Once you've downloaded the expression and metadata files, move them both into a `data/raw` directory within the root directory.
 
 Install dependencies (perform once):
 ```
