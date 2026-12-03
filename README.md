@@ -1,6 +1,8 @@
 # senior-project
 
 ### Running from a Local Terminal
+Download the data from [Zenodo](https://zenodo.org/records/19904328) and move it into a `data/raw` directory within the root directory. You only need the deduplicated expression and metadata files (i.e. `Paipu_deduplicated_expression.tsv` and `Paipu_deduplicated_metadata.tsv`).
+
 Install dependencies (perform once):
 ```
 # navigate to root directory, i.e. senior-project/
@@ -22,6 +24,15 @@ make wdev
 If the backend make commands throw a `ModuleNotFoundError: No module named 'cancerlike'\n make: *** [dev] Error 1` AND you're on MacOS, try prepending `PYTHONPATH=src UV_NO_SYNC=1 ` to each command (i.e. `PYTHONPATH=src UV_NO_SYNC=1 make prep` and `PYTHONPATH=src UV_NO_SYNC=1 make dev`) to resolve the issue.
 
 Navigate to localhost:3000 in a browser to interact with the UI.
+
+
+### Dev Reference
+Useful (populated) metadata fields:
+- `organism_scientific_name` -> species
+- `run_accession` -> unique ID
+- `paipu_tissue_final` -> tissue type
+- `paipu_cancer_type_final` -> cancer type
+
 
 ### Free Vercel Deployment for User Testing
 
